@@ -1,6 +1,6 @@
 # AI Agent Beacon — Repository Audit & Architecture
 
-**Audit Date:** 2026-12-02  
+**Audit Date:** 2026-12-02 (Updated after Phase 1 Stabilization & Cleanup)  
 **Repository Root:** `AI-Beacon/`
 
 ---
@@ -9,83 +9,55 @@
 
 | Path | Status | Description |
 | :--- | :--- | :--- |
-| `desktop/beacon_service.py` | Active (160 lines) | Python desktop service: local UDP listener (`127.0.0.1:5055`), state validation, ESP32 USB serial detection (`VID 0x10C4`, `PID 0xEA60`), auto-reconnection, and state restoration. |
+| `firmware/AI_Agent_Beacon.ino` | Active Canonical Firmware | ESP32 + 128×64 SH1106 I2C OLED (`0x3C`, `SDA=21`, `SCL=22`) + buzzer (`GPIO 25`) firmware with animated expressions, `MM:SS` working timer, and non-blocking buzzer patterns. |
+| `desktop/beacon_service.py` | Active Backend | Python desktop service: local UDP listener (`127.0.0.1:5055`), state parsing/validation, `thinking` → `working` firmware mapping, ESP32 USB detection (`VID 0x10C4`, `PID 0xEA60`), auto-reconnection, and state restoration. |
 | `desktop/requirements.txt` | Active | Lists `pyserial>=3.5`. |
+| `desktop/tests/test_beacon_service.py` | Active (4 unit tests) | Unit tests for UDP state parsing, invalid state rejection, `thinking` → `working` mapping, and mocked serial command writes. |
 | `desktop/logs/` | Empty directory | Intended for runtime/connection logs. |
-| `firmware/AI_Agent_Beacon.ino` | Placeholder / Basic (134 lines) | Basic SSD1306 OLED + GPIO 2 LED sketch supporting `STATE <state>` and `PING`. |
-| `AI_Agent_Beacon_Buzzer_Timer__5_.ino` | Active Firmware (605 lines, at root) | Full ESP32 + 128x64 SH1106 I2C OLED (`SDA=21`, `SCL=22`) + Buzzer (`GPIO 25`) firmware with animated eyes, non-blocking buzzer patterns, and `MM:SS` working timer. |
-| `antigravity-plugin/` | Empty directory | Planned Antigravity adapter/plugin layer for capturing agent lifecycle events. |
-| `installer/` | Empty directory | Planned Windows packaging and installer scripts (no customer Python/Node/Arduino IDE requirement). |
-| `docs/` | Active directory | Project documentation (contains this audit). |
-| `progress.md` | Active | Phase-by-phase implementation and verification log (currently through Phase 2). |
-| `README.md` | Active | Project overview, structure, and manual setup instructions. |
+| `docs/SERIAL_PROTOCOL.md` | Active | Serial (`115200` baud) and local UDP protocol specification, including `thinking` → `working` mapping and known limitations. |
+| `docs/REPOSITORY_AUDIT.md` | Active | This architecture and status audit. |
+| `antigravity-plugin/` | Empty directory | Planned Antigravity adapter/plugin layer (not yet implemented). |
+| `installer/` | Empty directory | Planned Windows packaging and standalone installer (not yet implemented). |
+| `progress.md` | Active | Phase-by-phase implementation and verification log. |
+| `README.md` | Active | Developer documentation and hardware overview. |
+| `.gitignore` | Active | Excludes Python cache files, virtual environments, logs, build/dist outputs, and OS/IDE artifacts. |
 | `LICENSE` | Active | MIT License. |
 
 ---
 
-## 2. Target Layered Architecture
+## 2. Layered Architecture
 
-To keep the system maintainable, testable, and compliant with project engineering rules, responsibilities are separated into distinct layers:
+1. **Plugin / Adapter Layer (`antigravity-plugin/` — Not Yet Implemented)**
+   - Will capture verified Antigravity lifecycle events and emit canonical states to `127.0.0.1:5055`.
+   - Must contain no hardware/serial logic and must never log private prompts, source code, or tool arguments.
 
-1. **Plugin / Adapter Layer (`antigravity-plugin/`)**
-   - Captures verified Antigravity lifecycle events.
-   - Maps verified events to canonical beacon states and transmits them to the local UDP endpoint (`127.0.0.1:5055`).
-   - Must **not** contain hardware/serial logic or expose private prompts, source code, or tool arguments in logs.
+2. **Desktop Backend Layer (`desktop/beacon_service.py`)**
+   - Owns all USB serial communication, device detection, reconnection, and state restoration.
+   - Accepts seven logical states over UDP (`idle`, `thinking`, `working`, `permission`, `error`, `done`, `offline`) and maps `thinking` → `working` before transmitting `STATE <state>\n` to the ESP32.
 
-2. **Desktop Backend Layer (`desktop/`)**
-   - Owns all hardware communication (USB port discovery, serial connection lifecycle, reconnection, and serial protocol framing).
-   - Listens on UDP (`127.0.0.1:5055`) for state updates, validates against allowed states, tracks `current_state`, and forwards `STATE <state>\n` to the ESP32.
-   - Must remain decoupled from Antigravity-specific event schemas and non-blocking for any future GUI/tray layer.
+3. **GUI / System Tray Layer (Planned — Not Yet Implemented)**
+   - Will provide user-facing status/control without blocking the GUI thread.
 
-3. **GUI / System Tray Layer (Planned, `desktop/`)**
-   - Optional user-facing status/control interface.
-   - Must never block the GUI thread; communicates with the backend asynchronously.
+4. **Firmware Layer (`firmware/AI_Agent_Beacon.ino`)**
+   - Runs on ESP32 DevKit (`115200` baud) with SH1106 OLED and GPIO 25 buzzer.
+   - Supports six physical states (`idle`, `working`, `done`, `error`, `permission`, `offline`) plus aliases (`happy`, `finished`, `needs_permission`, `needs-permission`, `disconnected`).
 
-4. **Firmware Layer (`firmware/`)**
-   - Runs on ESP32 and renders state animations, working timer, and buzzer alerts based on serial commands.
-   - Must maintain a consistent newline-delimited ASCII serial protocol.
-
-5. **Packaging & Installer Layer (`installer/`)**
-   - Bundles the desktop service into a standalone Windows executable/installer so end users do not need Python, Node.js, or Arduino IDE installed.
+5. **Packaging & Installer Layer (`installer/` — Not Yet Implemented)**
+   - Will package the desktop service into a standalone Windows installer without requiring customers to install Python, Node.js, or Arduino IDE.
 
 ---
 
-## 3. Communication Protocols
+## 3. Phase 1 Verification Summary
 
-### 3.1 Local UDP Protocol (Plugin → Desktop Backend)
-- **Bind Address:** `127.0.0.1:5055`
-- **Payload:** UTF-8 string, case-insensitive, trimmed. Accepts `<state>` or `state <state>`.
-- **Currently Validated States in `desktop/beacon_service.py`:**
-  - `idle`, `thinking`, `working`, `permission`, `error`, `done`, `offline`
-
-### 3.2 ESP32 Serial Protocol (Desktop Backend → ESP32)
-- **Transport:** USB Serial (CP210x `VID=0x10C4`, `PID=0xEA60`), `115200` baud, ASCII, newline-terminated (`\n`).
-- **Command Format:** `STATE <state>\n`
-- **Supported States in `AI_Agent_Beacon_Buzzer_Timer__5_.ino`:**
-  - `idle` — Ready state, silent, animated eyes.
-  - `working` — Active state, silent, displays `MM:SS` working timer.
-  - `done` (aliases: `happy`, `finished`) — Two-tone buzzer, `SUCCESS` label.
-  - `error` — Triple beep buzzer, `CHECK` label.
-  - `permission` (aliases: `needs_permission`, `needs-permission`) — Double beep buzzer, `ALLOW?` label.
-  - `offline` (alias: `disconnected`) — Long low beep buzzer, `NO LINK` label.
+- **Firmware Consolidation:** `firmware/AI_Agent_Beacon.ino` is verified identical (SHA256 `B19CC7F7AE2E546165BDAD91ACC6A4E38C505924F4C0890669270C44CB1A4F20`) to the original working firmware; duplicate root `.ino` was removed.
+- **Firmware Compilation:** Compiled cleanly via `arduino-cli compile --fqbn esp32:esp32:esp32` (exit code `0`; 330,558 bytes / 25% program storage, 24,116 bytes / 7% dynamic memory).
+- **Backend Unit Tests:** All 4 unit tests in `desktop/tests/test_beacon_service.py` pass (`python -B -m unittest discover -s desktop\tests -t desktop -v`).
 
 ---
 
-## 4. Identified Gaps & Technical Debt
+## 4. Outstanding Items & Limitations
 
-1. **Firmware File Placement & Divergence:**
-   - The production-featured firmware (`AI_Agent_Beacon_Buzzer_Timer__5_.ino`) resides in the repository root rather than `firmware/`, while `firmware/AI_Agent_Beacon.ino` is a simpler SSD1306/LED sketch.
-   - *Action:* Consolidate or clearly designate the active firmware inside `firmware/` without breaking existing working functionality.
-
-2. **State Set Mismatch (`thinking`):**
-   - `desktop/beacon_service.py` includes `"thinking"` in `VALID_STATES`, whereas `AI_Agent_Beacon_Buzzer_Timer__5_.ino` does not recognize `STATE thinking` and prints `Unknown state: thinking`.
-   - *Action:* Either map `thinking` to `working` in the adapter/backend or add explicit `thinking` handling in firmware while keeping the serial protocol consistent.
-
-3. **Lack of Type Hints & Modularity in `desktop/beacon_service.py`:**
-   - Public functions (`detect_esp32`, `send_state`, `close_serial`, `run_service`) currently lack Python type annotations, and UDP/serial handling are combined inside `run_service()`.
-
-4. **Missing Automated Test Suite:**
-   - No unit or integration tests exist yet for state validation, UDP parsing, serial mocking, or reconnection logic.
-
-5. **Empty Integration & Packaging Layers:**
-   - `antigravity-plugin/`, `installer/`, and `desktop/logs/` are currently empty.
+- **Physical Hardware Verification (Phase 1):** Not yet performed on physical ESP32 hardware after consolidation (no ESP32 connected to COM ports during Phase 1).
+- **Antigravity Integration:** Not yet implemented (`antigravity-plugin/` is empty).
+- **Windows GUI & Installer:** Not yet implemented (`installer/` is empty).
+- **Protocol Health Check:** `PING`/`PONG` and serial `ACK` are not implemented; connection monitoring relies on USB VID/PID polling.

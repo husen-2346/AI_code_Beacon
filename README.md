@@ -1,6 +1,33 @@
-# AI Beacon
+# AI Agent Beacon
 
-An ambient hardware status beacon for AI coding agents and autonomous workflows (such as Google Antigravity). The physical beacon (powered by an ESP32 microcontroller with an optional OLED display and LED indicators) mirrors the live state of your AI assistant (e.g., `idle`, `thinking`, `working`, `error`).
+An ambient desktop hardware status monitor for AI coding agents. Powered by an ESP32 DevKit with a 128×64 SH1106 OLED display and piezo buzzer, the beacon mirrors your agent's live state with animated expressions, an elapsed working timer, and non-blocking audio alerts.
+
+---
+
+## Hardware Specifications
+
+- **Microcontroller:** ESP32 DevKit (CP210x USB-to-UART, `VID 0x10C4` / `PID 0xEA60`)
+- **Display:** 128×64 SH1106 I2C OLED (`0x3C`)
+  - **SDA:** GPIO 21
+  - **SCL:** GPIO 22
+- **Buzzer:** GPIO 25
+- **Serial Baud Rate:** `115200`
+
+---
+
+## Features
+
+- **Animated OLED Expressions:** Smooth eye blinking, gaze tracking, antenna animations, and state-specific facial expressions.
+- **Supported Firmware States:**
+  - `IDLE` — Ready and waiting.
+  - `WORKING` — Active execution with an elapsed `MM:SS` timer.
+  - `DONE` — Task completed (two-tone chime).
+  - `ERROR` — Error alert (triple beep).
+  - `PERMISSION` — Waiting for user approval (double beep).
+  - `OFFLINE` — Disconnected state (low tone).
+- **Desktop Backend Mapping:** The local UDP listener (`127.0.0.1:5055`) accepts seven logical states (`idle`, `thinking`, `working`, `permission`, `error`, `done`, `offline`) and maps `THINKING` → `WORKING` before sending commands to the ESP32.
+- **Non-Blocking Buzzer Patterns:** Audio alerts run asynchronously without stalling OLED animations.
+- **Automatic USB Reconnection:** Detects ESP32 connect/disconnect events and restores the latest state upon reconnection.
 
 ---
 
@@ -10,66 +37,66 @@ An ambient hardware status beacon for AI coding agents and autonomous workflows 
 AI-Beacon/
 │
 ├── desktop/
-│   ├── beacon_service.py       # Python service monitoring agent state & managing ESP32 serial connection
-│   ├── requirements.txt        # Python package dependencies
-│   └── logs/                   # Runtime and connection logs
-│
-├── antigravity-plugin/         # Antigravity extension/plugin for agent lifecycle hooks
+│   ├── beacon_service.py             # Python UDP listener & ESP32 serial service
+│   ├── requirements.txt              # Python dependencies (pyserial)
+│   ├── logs/                         # Runtime log directory
+│   └── tests/
+│       └── test_beacon_service.py    # Backend unit tests
 │
 ├── firmware/
-│   └── AI_Agent_Beacon.ino     # Arduino/ESP32 firmware for OLED and status LEDs
+│   └── AI_Agent_Beacon.ino           # Canonical ESP32 SH1106 + buzzer firmware
 │
-├── installer/                  # Packaging and setup scripts
+├── docs/
+│   ├── REPOSITORY_AUDIT.md           # Architecture & repository status audit
+│   └── SERIAL_PROTOCOL.md            # Serial & UDP protocol specification
 │
-├── docs/                       # Documentation and schematics
-│
-├── README.md                   # Project documentation
-└── LICENSE                     # Project license
+├── antigravity-plugin/               # Planned: Antigravity lifecycle adapter (not yet implemented)
+├── installer/                        # Planned: Standalone Windows installer (not yet implemented)
+├── progress.md                       # Phase-by-phase implementation & verification log
+├── README.md
+└── LICENSE
 ```
 
 ---
 
-## Features
+## Developer Setup
 
-- **Automatic Device Discovery**: Detects the ESP32 via USB Vendor/Product IDs (`0x10C4:0xEA60` CP210x or compatible) with automatic reconnection.
-- **Real-Time Agent State Synchronization**:
-  - `IDLE`: Agent is waiting for instructions.
-  - `THINKING`: Agent is reasoning / planning.
-  - `WORKING`: Agent is executing terminal commands, file edits, or subagent tasks.
-  - `ERROR`: An issue or tool failure occurred.
-- **Hardware Agnostic Feedback**: Supports I2C OLED displays (SSD1306) and onboard LED status blinking.
+> **Note:** The steps below are for **local development**. A standalone customer-facing Windows installer (which will not require Python or Arduino IDE) and Antigravity plugin integration are planned for upcoming phases and are **not yet implemented**.
 
----
+### 1. Flash the ESP32 Firmware
 
-## Getting Started
-
-### 1. Firmware Setup (ESP32)
-
-1. Open `firmware/AI_Agent_Beacon.ino` in the Arduino IDE.
-2. Select your board (e.g. **ESP32 Dev Module**) and correct COM port.
-3. Install required libraries via Arduino Library Manager if using an OLED screen:
-   - `Adafruit SSD1306`
+1. Open `firmware/AI_Agent_Beacon.ino` in the Arduino IDE (note: Arduino IDE/CLI expects the sketch to be inside a folder named `AI_Agent_Beacon` when compiling).
+2. Select **ESP32 Dev Module** and your device's COM port.
+3. Install the required libraries via Arduino Library Manager:
    - `Adafruit GFX Library`
-4. Upload the sketch to your ESP32 board.
+   - `Adafruit SH110X`
+4. Upload the sketch to your ESP32.
 
-### 2. Desktop Service Setup
+### 2. Run the Desktop Service
 
-1. Navigate to the `desktop` directory:
+1. Navigate to `desktop/` and install dependencies:
    ```powershell
    cd desktop
-   ```
-2. Install Python dependencies:
-   ```powershell
    pip install -r requirements.txt
    ```
-3. Run the desktop daemon:
+2. Start the desktop service:
    ```powershell
    python beacon_service.py
    ```
+3. Run the backend unit tests from the repository root:
+   ```powershell
+   python -B -m unittest discover -s desktop\tests -t desktop -v
+   ```
+
+---
+
+## Planned Roadmap (Not Yet Implemented)
+
+- **Antigravity Integration (`antigravity-plugin/`):** Capture verified Antigravity lifecycle events and forward corresponding states to `127.0.0.1:5055`.
+- **Windows GUI & Standalone Installer (`installer/`):** Package the desktop service so end users do not need Python, Node.js, or Arduino IDE.
 
 ---
 
 ## License
 
 This project is licensed under the [MIT License](LICENSE).
-# AI_code_Beacon

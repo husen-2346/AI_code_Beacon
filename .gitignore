@@ -1,0 +1,30 @@
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Logs
+*.log
+desktop/logs/*.log
+desktop/logs/*
+!desktop/logs/.gitkeep
+
+# Build & distribution outputs
+build/
+dist/
+*.egg-info/
+.eggs/
+*.exe
+*.msi
+
+# IDE & OS artifacts
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

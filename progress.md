@@ -1,22 +1,21 @@
-### Phase 1: Firmware and Serial Protocol Stabilization
+### Repository Cleanup (Post-Phase 1)
 
 **Implemented:**
-- Consolidated the authoritative SH1106 OLED + buzzer + `MM:SS` timer firmware from `AI_Agent_Beacon_Buzzer_Timer__5_.ino` into `firmware/AI_Agent_Beacon.ino` (byte-for-byte identical, SHA256 `B19CC7F7AE2E546165BDAD91ACC6A4E38C505924F4C0890669270C44CB1A4F20`) and removed the duplicate root-level `.ino` file.
-- Updated `desktop/beacon_service.py` to map `thinking` to `working` via `map_state_for_firmware()`, added `parse_udp_state()` helper, and added type hints to all public functions.
-- Created `docs/SERIAL_PROTOCOL.md` documenting hardware configuration, baud rate, framing, supported states/aliases, `thinking` → `working` mapping, repeated/invalid command behavior, startup sequence, and known limitations.
-- Added automated unit tests in `desktop/tests/test_beacon_service.py` for UDP state parsing, `thinking` → `working` mapping, and serial command formatting.
+- Removed duplicate Phase 1 report from `progress.md` while preserving Phase 1 and Phase 2 history.
+- Rewrote `README.md` with accurate ESP32 DevKit + SH1106 (`0x3C`, SDA=21, SCL=22) + GPIO 25 buzzer specifications, `115200` baud rate, `THINKING` → `WORKING` backend mapping, and clear separation between developer setup and planned (unimplemented) installer/Antigravity integration.
+- Updated `docs/REPOSITORY_AUDIT.md` to reflect the post-Phase 1 repository state, verification results, and outstanding items.
+- Removed committed `__pycache__/` directories and `.pyc` files from git tracking and disk, and added `.gitignore`.
 
 **Tested and verified:**
-- Static inspection & SHA256 comparison: `firmware/AI_Agent_Beacon.ino` matches `AI_Agent_Beacon_Buzzer_Timer__5_.ino` identically, preserving SH1106 (`0x3C`, SDA=21, SCL=22), buzzer (`GPIO 25`), `115200` baud, all 6 states, all aliases, `MM:SS` timer, and non-blocking buzzer/OLED animations.
-- Compilation (`arduino-cli compile --fqbn esp32:esp32:esp32`): Passed with exit code 0 (330,558 bytes / 25% program storage, 24,116 bytes / 7% dynamic memory).
-- Backend unit tests (`python -m unittest discover -s desktop\tests -t desktop -v`): 4/4 tests passed.
+- Backend unit tests (`python -B -m unittest discover -s desktop\tests -t desktop -v`): 4/4 tests passed.
+- Git index and file tree inspection (`git ls-files`, `git status -s`): Confirmed no `__pycache__` or `.pyc` files remain tracked or present on disk, and Phase 1 firmware/backend files are unmodified.
 
 **Not tested:**
-- Physical ESP32 hardware verification (no ESP32 device was connected to any COM port during this phase).
+- Physical ESP32 hardware verification (no ESP32 device connected during cleanup).
 
 **Known issues:**
-- `PING`/`PONG` and serial `ACK` are not implemented; desktop service relies on USB VID/PID polling (`0x10C4:0xEA60`) without reading serial responses.
-- `arduino-cli` requires the `.ino` filename to match its parent directory name when compiling directly, so compilation was executed by copying `firmware/AI_Agent_Beacon.ino` into a matching scratch `AI_Agent_Beacon` folder.
+- Physical hardware verification of the consolidated firmware remains outstanding.
+- Antigravity integration (`antigravity-plugin/`) and Windows GUI/installer (`installer/`) are not yet implemented.
 
 **Next phase:**
 - Antigravity integration — inspect actual lifecycle hooks and payloads, then build the adapter.
