@@ -6,6 +6,7 @@ UDP state receiver + ESP32 USB detection and reconnection.
 
 import socket
 import time
+from typing import Optional
 
 import serial
 from serial.tools import list_ports
@@ -34,8 +35,12 @@ VALID_STATES = {
     "offline",
 }
 
+FIRMWARE_STATE_MAP = {
+    "thinking": "working",
+}
 
-def detect_esp32():
+
+def detect_esp32() -> Optional[str]:
     """Find ESP32 using USB hardware identifiers."""
     for port in list_ports.comports():
         if port.vid == ESP32_VID and port.pid == ESP32_PID:
@@ -43,15 +48,32 @@ def detect_esp32():
     return None
 
 
-def send_state(connection, state):
-    """Send a state command to the ESP32."""
-    command = f"STATE {state}\n"
+def parse_udp_state(raw_message: str) -> Optional[str]:
+    """Normalize and validate an incoming UDP state message."""
+    message = raw_message.strip().lower()
+    if message.startswith("state "):
+        message = message[6:].strip()
+
+    if message not in VALID_STATES:
+        return None
+    return message
+
+
+def map_state_for_firmware(state: str) -> str:
+    """Map desktop-level agent states to firmware-supported states."""
+    return FIRMWARE_STATE_MAP.get(state, state)
+
+
+def send_state(connection: serial.Serial, state: str) -> None:
+    """Send a firmware-supported state command to the ESP32."""
+    firmware_state = map_state_for_firmware(state)
+    command = f"STATE {firmware_state}\n"
     connection.write(command.encode("ascii"))
     connection.flush()
-    print(f"OLED state: {state}")
+    print(f"OLED state: {firmware_state}")
 
 
-def close_serial(connection):
+def close_serial(connection: Optional[serial.Serial]) -> None:
     """Safely close the serial connection."""
     if connection is not None:
         try:
@@ -61,7 +83,7 @@ def close_serial(connection):
             pass
 
 
-def run_service():
+def run_service() -> None:
     connection = None
     connected_port = None
     current_state = "idle"
@@ -80,15 +102,13 @@ def run_service():
             # Receive agent state from UDP.
             try:
                 data, address = udp_socket.recvfrom(1024)
-                message = data.decode("utf-8").strip().lower()
+                raw_message = data.decode("utf-8")
+                parsed_state = parse_udp_state(raw_message)
 
-                if message.startswith("state "):
-                    message = message[6:].strip()
-
-                if message not in VALID_STATES:
-                    print(f"Ignored invalid state: {message}")
+                if parsed_state is None:
+                    print(f"Ignored invalid state: {raw_message.strip().lower()}")
                 else:
-                    current_state = message
+                    current_state = parsed_state
                     print(f"Agent state received: {current_state}")
 
                     if connection is not None and connection.is_open:
