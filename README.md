@@ -1,6 +1,6 @@
 # AI Agent Beacon
 
-An ambient desktop hardware status monitor for AI coding agents. Powered by an ESP32 DevKit with a 128×64 SH1106 OLED display and piezo buzzer, the beacon mirrors your agent's live state with animated expressions, an elapsed working timer, and non-blocking audio alerts.
+An ambient desktop hardware status monitor for **Google Antigravity**. Powered by an ESP32 DevKit with a 128×64 SH1106 OLED display and piezo buzzer, the beacon mirrors your agent's live state with animated expressions, an elapsed working timer, and non-blocking audio alerts.
 
 ---
 
@@ -15,19 +15,31 @@ An ambient desktop hardware status monitor for AI coding agents. Powered by an E
 
 ---
 
-## Features
+## Architecture
 
-- **Animated OLED Expressions:** Smooth eye blinking, gaze tracking, antenna animations, and state-specific facial expressions.
-- **Supported Firmware States:**
-  - `IDLE` — Ready and waiting.
-  - `WORKING` — Active execution with an elapsed `MM:SS` timer.
-  - `DONE` — Task completed (two-tone chime).
-  - `ERROR` — Error alert (triple beep).
-  - `PERMISSION` — Waiting for user approval (double beep).
-  - `OFFLINE` — Disconnected state (low tone).
-- **Desktop Backend Mapping:** The local UDP listener (`127.0.0.1:5055`) accepts seven logical states (`idle`, `thinking`, `working`, `permission`, `error`, `done`, `offline`) and maps `THINKING` → `WORKING` before sending commands to the ESP32.
-- **Non-Blocking Buzzer Patterns:** Audio alerts run asynchronously without stalling OLED animations.
-- **Automatic USB Reconnection:** Detects ESP32 connect/disconnect events and restores the latest state upon reconnection.
+```mermaid
+flowchart LR
+    AG["Google Antigravity"] -->|JSON via stdin| HOOKS["Plugin Hooks (hooks.json)"]
+    HOOKS -->|Windows cmd| HELPER["AntigravityBeaconHelper.exe"]
+    HELPER -->|UDP 127.0.0.1:5055| BACKEND["Desktop Backend (BeaconService)"]
+    BACKEND -->|USB Serial 115200| ESP["ESP32 Firmware"]
+    ESP --> OLED["SH1106 OLED (Expressions + Timer)"]
+    ESP --> BUZZ["GPIO 25 Buzzer (Alerts)"]
+```
+
+---
+
+## Features & Verification Status
+
+### Implemented (Phases 1–5)
+- **ESP32 Firmware (`firmware/AI_Agent_Beacon.ino`):** Animated eyes and facial expressions, `MM:SS` working timer, non-blocking buzzer patterns, and six states (`IDLE`, `WORKING`, `DONE`, `ERROR`, `PERMISSION`, `OFFLINE`).
+- **Google Antigravity Plugin (`antigravity-plugin/`):** Captures `SessionStart`, `PreInvocation`, `PostToolUse`, and `Stop` lifecycle events via standalone `AntigravityBeaconHelper.exe` (no Python or Node.js required on customer machines).
+- **Windows System Tray App (`desktop/app/` & `desktop/core/`):** PySide6 tray icon, live dashboard, 5-step guided Setup Wizard, Settings dialog, automatic CP210x detection with manual COM port fallback, and `THINKING` → `WORKING` mapping.
+- **Standalone Windows Installer (`installer/`):** PyInstaller one-folder desktop bundle (`AI-Agent-Beacon.exe`), one-file hook helper (`AntigravityBeaconHelper.exe`), and Inno Setup 6 per-user installer (`AI-Agent-Beacon-Setup.exe`).
+
+### Verified vs. Unverified
+- **Verified (Automated & Build):** ESP32 firmware compiles cleanly (`arduino-cli`, `esp32:esp32:esp32`); `27/27` automated unit/GUI/packaging tests pass (`16` desktop/GUI/packaging + `11` plugin); PyInstaller and Inno Setup builds succeed.
+- **Not Yet Physically Verified:** Clean Windows 10/11 x64 machine installation (without Python), live end-to-end Antigravity hook execution with `AntigravityBeaconHelper.exe`, and physical ESP32 hardware testing of the consolidated Phase 1–5 pipeline.
 
 ---
 
@@ -35,26 +47,33 @@ An ambient desktop hardware status monitor for AI coding agents. Powered by an E
 
 ```text
 AI-Beacon/
-│
-├── desktop/
-│   ├── beacon_service.py             # Python UDP listener & ESP32 serial service
-│   ├── requirements.txt              # Python dependencies (pyserial)
-│   ├── logs/                         # Runtime log directory
+├── antigravity-plugin/
+│   ├── hooks.json                    # Antigravity lifecycle hook definitions
+│   ├── plugin.json                   # Plugin manifest
+│   ├── README.md
+│   ├── scripts/
+│   │   └── beacon_hook.py            # Hook adapter source (packaged to AntigravityBeaconHelper.exe)
 │   └── tests/
-│       └── test_beacon_service.py    # Backend unit tests
-│
+│       └── test_beacon_hook.py       # 11 plugin unit tests
+├── desktop/
+│   ├── app/                          # PySide6 tray, dashboard, setup wizard, settings
+│   ├── core/                         # Backend service, serial, device, config, plugin, logging
+│   ├── beacon_service.py             # Standalone CLI UDP-to-serial service
+│   ├── requirements.txt              # pyserial>=3.5, PySide6>=6.6
+│   ├── logs/
+│   └── tests/                        # 16 backend, GUI, and packaging tests
+├── docs/
+│   ├── ANTIGRAVITY_INTEGRATION.md    # Antigravity hook contract & mappings
+│   ├── FRIEND_TESTING_GUIDE.md       # End-user Windows & physical hardware testing guide
+│   ├── REPOSITORY_AUDIT.md           # Repository inventory & status
+│   ├── SERIAL_PROTOCOL.md            # Serial protocol & hardware spec
+│   ├── WINDOWS_DESKTOP_APP.md        # Desktop app architecture & lifecycle
+│   └── WINDOWS_INSTALLATION.md       # Installer & troubleshooting guide
 ├── firmware/
 │   └── AI_Agent_Beacon.ino           # Canonical ESP32 SH1106 + buzzer firmware
-│
-├── docs/
-│   ├── ANTIGRAVITY_INTEGRATION.md    # Antigravity lifecycle hook specification
-│   ├── REPOSITORY_AUDIT.md           # Architecture & repository status audit
-│   ├── SERIAL_PROTOCOL.md            # Serial & UDP protocol specification
-│   ├── WINDOWS_DESKTOP_APP.md        # Desktop tray & wizard documentation
-│   └── WINDOWS_INSTALLATION.md       # Windows installer & packaging guide
-│
-├── antigravity-plugin/               # Antigravity lifecycle hook plugin & helper
-├── installer/                        # PyInstaller specs, build script, and Inno Setup script
+├── installer/
+│   ├── AI-Agent-Beacon.iss           # Inno Setup 6 per-user Windows installer script
+│   └── scripts/                      # PyInstaller specs & build.ps1
 ├── progress.md                       # Phase-by-phase implementation & verification log
 ├── README.md
 └── LICENSE
@@ -62,43 +81,48 @@ AI-Beacon/
 
 ---
 
-## Developer Setup
+## Windows Installation (End Users)
 
-> **Note:** The steps below are for **local development**. A standalone customer-facing Windows installer (which will not require Python or Arduino IDE) and Antigravity plugin integration are planned for upcoming phases and are **not yet implemented**.
+> **Note:** `AI-Agent-Beacon-Setup.exe` is built locally and has not yet been published to GitHub Releases. Obtain the installer directly from the project maintainer.
 
-### 1. Flash the ESP32 Firmware
+1. Run `AI-Agent-Beacon-Setup.exe` on Windows 10 or Windows 11 (64-bit).
+2. Connect your ESP32 AI Agent Beacon via a USB data cable.
+3. Launch **AI Agent Beacon** and follow the 5-step Setup Wizard.
+4. Open Google Antigravity and work normally.
 
-1. Open `firmware/AI_Agent_Beacon.ino` in the Arduino IDE (note: Arduino IDE/CLI expects the sketch to be inside a folder named `AI_Agent_Beacon` when compiling).
-2. Select **ESP32 Dev Module** and your device's COM port.
-3. Install the required libraries via Arduino Library Manager:
-   - `Adafruit GFX Library`
-   - `Adafruit SH110X`
-4. Upload the sketch to your ESP32.
+For detailed instructions, see:
+- [Windows Installation Guide](docs/WINDOWS_INSTALLATION.md)
+- [Friend Testing Guide](docs/FRIEND_TESTING_GUIDE.md)
 
-### 2. Run the Desktop Service
+---
 
-1. Navigate to `desktop/` and install dependencies:
+## Known Limitations
+
+- **Unsigned Binaries:** The installer and executables are not digitally code-signed; Windows SmartScreen may show an "Unknown publisher" prompt on first run.
+- **Antigravity State Coverage:** `SessionStart` (`IDLE`), `PreInvocation`/`PostToolUse` (`WORKING`), `Stop` (`DONE` on `NO_TOOL_CALL`), and `ERROR` are supported. `PERMISSION` and `OFFLINE` are not triggered by Antigravity `hooks.json` events.
+- **Pending Verification:** Clean-machine Windows installation and physical end-to-end hardware testing are still pending.
+
+---
+
+## Developer Setup (From Source)
+
+1. Install Python dependencies:
    ```powershell
-   cd desktop
-   pip install -r requirements.txt
+   pip install -r desktop\requirements.txt
    ```
-2. Start the PySide6 desktop tray application:
+2. Run the PySide6 desktop app:
    ```powershell
    python desktop\app\main.py
    ```
-   *(Or run the headless CLI service directly with `python desktop\beacon_service.py`.)*
-3. Run the full test suite from the repository root:
+3. Run the automated test suite:
    ```powershell
    python -B -m unittest discover -s desktop\tests -t desktop -v
    python -B -m unittest discover -s antigravity-plugin\tests -t antigravity-plugin -v
    ```
-
----
-
-## Planned Roadmap (Not Yet Implemented)
-
-- **Antigravity Integration (`antigravity-plugin/`):** Capture verified Antigravity lifecycle events and forward corresponding states to `127.0.0.1:5055`.
-- **Windows GUI & Standalone Installer (`installer/`):** Package the desktop service so end users do not need Python, Node.js, or Arduino IDE.
+4. Build executables and installer (requires `pyinstaller` and Inno Setup 6):
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File installer\scripts\build.ps1
+   ```
 
 ---
 
