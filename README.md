@@ -47,11 +47,14 @@ AI-Beacon/
 │   └── AI_Agent_Beacon.ino           # Canonical ESP32 SH1106 + buzzer firmware
 │
 ├── docs/
+│   ├── ANTIGRAVITY_INTEGRATION.md    # Antigravity lifecycle hook specification
 │   ├── REPOSITORY_AUDIT.md           # Architecture & repository status audit
-│   └── SERIAL_PROTOCOL.md            # Serial & UDP protocol specification
+│   ├── SERIAL_PROTOCOL.md            # Serial & UDP protocol specification
+│   ├── WINDOWS_DESKTOP_APP.md        # Desktop tray & wizard documentation
+│   └── WINDOWS_INSTALLATION.md       # Windows installer & packaging guide
 │
-├── antigravity-plugin/               # Planned: Antigravity lifecycle adapter (not yet implemented)
-├── installer/                        # Planned: Standalone Windows installer (not yet implemented)
+├── antigravity-plugin/               # Antigravity lifecycle hook plugin & helper
+├── installer/                        # PyInstaller specs, build script, and Inno Setup script
 ├── progress.md                       # Phase-by-phase implementation & verification log
 ├── README.md
 └── LICENSE
@@ -79,13 +82,15 @@ AI-Beacon/
    cd desktop
    pip install -r requirements.txt
    ```
-2. Start the desktop service:
+2. Start the PySide6 desktop tray application:
    ```powershell
-   python beacon_service.py
+   python desktop\app\main.py
    ```
-3. Run the backend unit tests from the repository root:
+   *(Or run the headless CLI service directly with `python desktop\beacon_service.py`.)*
+3. Run the full test suite from the repository root:
    ```powershell
    python -B -m unittest discover -s desktop\tests -t desktop -v
+   python -B -m unittest discover -s antigravity-plugin\tests -t antigravity-plugin -v
    ```
 
 ---

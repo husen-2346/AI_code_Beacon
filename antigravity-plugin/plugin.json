@@ -1,0 +1,10 @@
+{
+  "name": "ai-agent-beacon",
+  "displayName": "AI Agent Beacon",
+  "version": "0.1.0",
+  "description": "Mirrors Google Antigravity lifecycle events to the AI Agent Beacon desktop service over local UDP.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/husen-2346/AI_code_Beacon"
+  }
+}

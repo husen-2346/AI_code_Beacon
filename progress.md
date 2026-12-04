@@ -1,3 +1,79 @@
+### Phase 5: Windows Packaging and Standalone Installer
+
+**Implemented**
+- Updated `desktop/core/config_manager.py` (`_default_autostart_command()`) and `desktop/core/plugin_manager.py` (`get_default_source_dir()`, `_rewrite_hooks_command()`, path traversal guard) so frozen PyInstaller builds resolve bundled resources and deploy `scripts\AntigravityBeaconHelper.exe` without requiring Python.
+- Created PyInstaller specifications `installer/scripts/AntigravityBeaconHelper.spec` (one-file console helper) and `installer/scripts/AI-Agent-Beacon.spec` (one-folder windowed PySide6 bundle), plus `installer/scripts/build.ps1`.
+- Created Inno Setup 6 script `installer/AI-Agent-Beacon.iss` for per-user Windows 10/11 x64 installation (`%LOCALAPPDATA%\Programs\AI Agent Beacon\`), Start Menu / optional Desktop shortcuts, Antigravity plugin installation with `.backups/` preservation, and safe uninstallation.
+- Built `dist/AntigravityBeaconHelper.exe` (7,290,330 bytes), `dist/AI-Agent-Beacon/AI-Agent-Beacon.exe` (130,757,787 bytes total bundle), and `installer/output/AI-Agent-Beacon-Setup.exe` (41,969,871 bytes).
+- Added `desktop/tests/test_packaging.py` (4 packaging tests) and `docs/WINDOWS_INSTALLATION.md`, and updated `.gitignore` to ignore `build/`, `dist/`, and `installer/output/`.
+
+**Tested and verified**
+- Desktop, GUI, and packaging test suite (`python -B -m unittest discover -s desktop\tests -t desktop -v`): 16/16 passed (includes live subprocess execution of `dist/AntigravityBeaconHelper.exe` for malformed JSON, missing UDP listener, and UDP `127.0.0.1:5055` delivery, plus `AI-Agent-Beacon.exe` bundle resource verification).
+- Antigravity plugin test suite (`python -B -m unittest discover -s antigravity-plugin\tests -t antigravity-plugin -v`): 11/11 passed.
+- PyInstaller builds (`AntigravityBeaconHelper.spec` and `AI-Agent-Beacon.spec`) and Inno Setup 6.7.3 compilation (`ISCC.exe installer\AI-Agent-Beacon.iss`): all exited with code 0.
+
+**Not tested**
+- Clean Windows 10/11 x64 machine installation and uninstallation without Python/Node.js/Arduino IDE installed.
+- Interactive end-to-end Antigravity hook execution with `AntigravityBeaconHelper.exe` and physical ESP32 hardware.
+
+**Known issues**
+- Executables and installer are unsigned (no code-signing certificate), so Windows SmartScreen may warn on first run.
+- Clean-machine verification remains outstanding before public release.
+
+**Next phase**
+- End-to-end product verification (clean Windows 10/11 x64 machine + real Antigravity session + physical ESP32 hardware).
+
+---
+
+### Phase 4: Windows Desktop Application
+
+**Implemented**
+- Built modular backend core under `desktop/core/`: `logging_manager.py`, `config_manager.py`, `device_detector.py`, `state_manager.py`, `serial_manager.py`, `plugin_manager.py`, and `beacon_service.py`.
+- Built PySide6 Windows system tray application under `desktop/app/`: `main.py` (single-instance `QLocalServer` + thread-safe `ServiceBridge`), `tray.py`, `main_window.py` (dashboard + close-to-tray), `setup_wizard.py` (5-step guided setup), `settings_window.py`, and `resources/icon.py`.
+- Preserved `firmware/AI_Agent_Beacon.ino`, `desktop/beacon_service.py`, and all existing UDP (`127.0.0.1:5055`) and serial (`115200` baud) protocols.
+- Added automated tests in `desktop/tests/test_core_modules.py` and `desktop/tests/test_gui_app.py`, and created `docs/WINDOWS_DESKTOP_APP.md`.
+
+**Tested and verified**
+- Desktop core & GUI test suite (`python -B -m unittest discover -s desktop\tests -t desktop -v`): 12/12 passed (including headless PySide6 `offscreen` controller/tray/window tests and mocked serial/UDP lifecycle tests).
+- Antigravity plugin test suite (`python -B -m unittest discover -s antigravity-plugin\tests -t antigravity-plugin -v`): 11/11 passed.
+
+**Not tested**
+- Interactive Windows 10/11 system tray UI rendering, HKCU startup registry execution, and physical ESP32 USB plug/unplug testing.
+
+**Known issues**
+- Standalone PyInstaller executable and Windows installer are not yet built; launching from source requires Python with `PySide6` and `pyserial`.
+
+**Next phase**
+- Windows packaging and installer.
+
+---
+
+### Phase 3: Antigravity Integration
+
+**Implemented:**
+- Researched official Antigravity plugin/hook specifications (`plugin.json`, `hooks.json`, stdin/stdout contract, and lifecycle events).
+- Created `antigravity-plugin/plugin.json`, `antigravity-plugin/hooks.json`, `antigravity-plugin/README.md`, and `antigravity-plugin/scripts/beacon_hook.py` (pure Python stdlib, loopback-only `127.0.0.1:5055` UDP, non-blocking, privacy-redacted summaries, always outputs `{}` with exit code `0`).
+- Implemented verified event mappings: `SessionStart` → `idle`, `PreInvocation` → `thinking` (mapped to `working` by `desktop/beacon_service.py`), `PostToolUse` → `working` (or `error` when `error` is non-empty), and `Stop` → `done` (`NO_TOOL_CALL` + `fullyIdle` not `false`), `error` (`ERROR` or non-empty `error`), or `idle` (`USER_CANCELED`).
+- Added 11 automated unit tests in `antigravity-plugin/tests/test_beacon_hook.py`.
+- Created `docs/ANTIGRAVITY_INTEGRATION.md` documenting supported hooks, payload fields, unsupported states (`PERMISSION`, `OFFLINE`), installation/removal, Windows packaging requirements, and security considerations.
+
+**Tested and verified:**
+- Automated unit tests (`python -B -m unittest discover -s antigravity-plugin\tests -t antigravity-plugin -v`): 11/11 passed (includes mocked UDP socket tests, real loopback UDP datagram delivery test, and Windows subprocess execution test).
+- Regression tests (`python -B -m unittest discover -s desktop\tests -t desktop -v`): 4/4 passed.
+
+**Not tested:**
+- Real end-to-end Antigravity IDE/CLI hook execution with live sessions and physical ESP32 hardware.
+- Standalone Windows `.exe` packaging via PyInstaller (deferred to packaging/installer phase).
+
+**Known issues:**
+- Antigravity `hooks.json` has no documented `PERMISSION` prompt event or `OFFLINE` shutdown event; those states are not emitted by the plugin.
+- `hooks.json` currently invokes `python scripts/beacon_hook.py` for development; customer distribution will require packaging `beacon_hook.py` as a standalone Windows executable.
+
+**Next phase:**
+- Windows GUI / system tray application and standalone Windows packaging/installer (no Python/Arduino IDE requirement for end users).
+
+---
+
 ### Repository Cleanup (Post-Phase 1)
 
 **Implemented:**

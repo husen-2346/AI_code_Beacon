@@ -10,14 +10,18 @@
 | Path | Status | Description |
 | :--- | :--- | :--- |
 | `firmware/AI_Agent_Beacon.ino` | Active Canonical Firmware | ESP32 + 128×64 SH1106 I2C OLED (`0x3C`, `SDA=21`, `SCL=22`) + buzzer (`GPIO 25`) firmware with animated expressions, `MM:SS` working timer, and non-blocking buzzer patterns. |
-| `desktop/beacon_service.py` | Active Backend | Python desktop service: local UDP listener (`127.0.0.1:5055`), state parsing/validation, `thinking` → `working` firmware mapping, ESP32 USB detection (`VID 0x10C4`, `PID 0xEA60`), auto-reconnection, and state restoration. |
-| `desktop/requirements.txt` | Active | Lists `pyserial>=3.5`. |
-| `desktop/tests/test_beacon_service.py` | Active (4 unit tests) | Unit tests for UDP state parsing, invalid state rejection, `thinking` → `working` mapping, and mocked serial command writes. |
+| `desktop/app/` | Active GUI Layer | PySide6 Windows system tray app (`main.py`, `tray.py`, `main_window.py`, `setup_wizard.py`, `settings_window.py`, `resources/icon.py`). |
+| `desktop/core/` | Active Backend Core | Modular backend (`beacon_service.py`, `serial_manager.py`, `device_detector.py`, `state_manager.py`, `config_manager.py`, `plugin_manager.py`, `logging_manager.py`). |
+| `desktop/beacon_service.py` | Active CLI Service | Standalone CLI UDP-to-serial service (preserved). |
+| `desktop/requirements.txt` | Active | Lists `pyserial>=3.5` and `PySide6>=6.6`. |
+| `desktop/tests/` | Active (12 unit tests) | Automated tests for backend, core modules, and headless PySide6 GUI controller. |
+| `docs/WINDOWS_DESKTOP_APP.md` | Active | Windows desktop application architecture, lifecycle, and testing documentation. |
 | `desktop/logs/` | Empty directory | Intended for runtime/connection logs. |
 | `docs/SERIAL_PROTOCOL.md` | Active | Serial (`115200` baud) and local UDP protocol specification, including `thinking` → `working` mapping and known limitations. |
 | `docs/REPOSITORY_AUDIT.md` | Active | This architecture and status audit. |
-| `antigravity-plugin/` | Empty directory | Planned Antigravity adapter/plugin layer (not yet implemented). |
-| `installer/` | Empty directory | Planned Windows packaging and standalone installer (not yet implemented). |
+| `antigravity-plugin/` | Active Plugin | Antigravity lifecycle hook plugin (`plugin.json`, `hooks.json`, `scripts/beacon_hook.py`, 11 unit tests). |
+| `installer/` | Active Packaging | PyInstaller specs (`installer/scripts/AI-Agent-Beacon.spec`, `AntigravityBeaconHelper.spec`), `build.ps1`, and Inno Setup 6 script (`installer/AI-Agent-Beacon.iss`). |
+| `docs/WINDOWS_INSTALLATION.md` | Active | Windows installation, uninstallation, and troubleshooting guide. |
 | `progress.md` | Active | Phase-by-phase implementation and verification log. |
 | `README.md` | Active | Developer documentation and hardware overview. |
 | `.gitignore` | Active | Excludes Python cache files, virtual environments, logs, build/dist outputs, and OS/IDE artifacts. |

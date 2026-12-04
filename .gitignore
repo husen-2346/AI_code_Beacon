@@ -18,6 +18,7 @@ desktop/logs/*
 # Build & distribution outputs
 build/
 dist/
+installer/output/
 *.egg-info/
 .eggs/
 *.exe
